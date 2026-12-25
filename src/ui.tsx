@@ -337,7 +337,7 @@ export function OutputView({
         <p className="text-[0.85em] text-[#6f8b94]">
           종료 코드 {result.exitCode ?? "-"}
           {result.execTimeMs != null ? ` · 실행 ${result.execTimeMs}ms` : ""}
-          {" · GCC 13.2 (C17) · Wandbox"}
+          {" · 내장 Clang 22 (C17)"}
         </p>
       )}
     </div>

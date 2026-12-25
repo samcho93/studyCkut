@@ -7,6 +7,11 @@ import {
 } from "./course";
 import { IMAGES, CICI } from "./assets";
 import { SlideDeck } from "./SlideDeck";
+import {
+  preloadCompiler,
+  subscribeCompilerStatus,
+  type CompilerStatus,
+} from "./compile";
 import { Diagram } from "./diagrams";
 import {
   CodeBlock,
@@ -728,8 +733,8 @@ function HomeView({
           <p className="mt-2 max-w-2xl leading-relaxed text-[var(--dim)]">
             슬라이드를 넘기며 배우고, 판서로 표시하고, 그 자리에서 코드를
             실행해 보세요. 챕터마다 강의 본문 6절과 기초부터 도전까지 실습
-            과제 10개가 기다리고 있어요. 모든 코드는 실제 GCC 컴파일러로
-            컴파일되어 실행됩니다.
+            과제 10개가 기다리고 있어요. 모든 코드는 브라우저에 내장된
+            실제 Clang 컴파일러로 컴파일되어 실행됩니다.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
@@ -881,6 +886,15 @@ function HomeView({
 
 export function App() {
   const [chapterIndex, setChapterIndex] = useState<number | null>(null);
+  const [compilerStatus, setCompilerStatus] = useState<CompilerStatus>({
+    state: "idle",
+    percent: null,
+  });
+  useEffect(() => {
+    const unsubscribe = subscribeCompilerStatus(setCompilerStatus);
+    preloadCompiler();
+    return unsubscribe;
+  }, []);
   const [progressRows, setProgressRows] = useState<ProgressRow[]>(loadProgress);
   const progressMap = useMemo(() => {
     const map = new Map<string, ProgressRow>();
@@ -965,6 +979,19 @@ export function App() {
                 </option>
               ))}
             </select>
+            <span
+              className="whitespace-nowrap rounded-full bg-[var(--surface)] px-3 py-2 text-xs font-bold ring-1 ring-[var(--border)] sm:text-sm"
+              role="status"
+              aria-label="내장 컴파일러 준비 상태"
+            >
+              {compilerStatus.state === "ready"
+                ? "내장 Clang 22 준비 완료"
+                : compilerStatus.state === "error"
+                  ? "컴파일러 로드 실패"
+                  : compilerStatus.percent != null
+                    ? `컴파일러 준비 중… ${compilerStatus.percent}%`
+                    : "컴파일러 준비 중…"}
+            </span>
             <span className="hidden rounded-full bg-[var(--surface)] px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)] sm:inline">
               통과 {passedCount}/{TOTAL_EXERCISES}
             </span>
@@ -986,11 +1013,9 @@ export function App() {
           />
         )}
         <footer className="mt-8 text-center text-xs leading-relaxed text-[var(--dim)]">
-          코드는 GCC 13.2 · C17 표준으로 컴파일되어 실행돼요. 학습 기록과
-          작성 중인 코드는 이 브라우저에 자동 저장됩니다.
-          <br />
-          실행 버튼을 누르면 작성한 코드와 입력값이 외부 컴파일
-          서비스(Wandbox)로 전송됩니다.
+          코드는 내장 Clang 22 · C17 표준으로 이 브라우저 안에서
+          컴파일되어 실행돼요. 코드가 외부로 전송되지 않습니다. 학습
+          기록과 작성 중인 코드는 이 브라우저에 자동 저장됩니다.
         </footer>
       </main>
     </div>

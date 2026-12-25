@@ -8,7 +8,7 @@ Muse 공간 버전과 화면 구성·디자인·내용이 동일하고, 컴파�
 - PPT 슬라이드 총 219장 (챕터당 18~19장), 상단 판서 도구(펜·형광펜·지우개·색상·굵기·실행 취소), 최대 화면, 슬라이드 내 예제 실행
 - 안내 고양이 씨씨의 상세 설명 챕터당 10문단, 흔한 실수 6개, 핵심 정리 11개, 학습 목표 9개
 - 실습 과제 챕터당 10개, 총 120개 (기초→기본→응용→도전), 하단 에디터 + 우측 출력 + 채점
-- 모든 코드는 실제 GCC로 컴파일되어 실행됩니다 (아래 참조)
+- 모든 코드는 브라우저에 내장된 실제 Clang 22로 컴파일되어 실행됩니다 (아래 참조)
 
 ## 배포 (GitHub Pages)
 
@@ -22,26 +22,28 @@ GitHub Actions 워크플로는 사용하지 않습니다.
 
 ## 컴파일·실행 방식과 한계
 
-- 정적 호스팅에는 서버가 없으므로, 실행 버튼을 누르면 브라우저가 외부 컴파일
-  서비스 **[Wandbox](https://wandbox.org/)** API(`https://wandbox.org/api/compile.json`)를
-  직접 호출합니다. **작성한 코드와 입력값이 Wandbox로 전송**되어
-  **GCC 13.2.0 (C17, `-Wall -Wextra`)** 로 컴파일·실행되고, 표준 출력·표준 오류·
-  컴파일러 진단 메시지·종료 코드가 화면에 표시됩니다.
-- 선택 근거 (2026-12-25, `Origin: https://samcho93.github.io` 로 실측):
-  - Wandbox: HTTP 200, `Access-Control-Allow-Origin: *`, stdin 입력·종료 코드·
-    컴파일 오류 진단 메시지 반환 확인.
-  - Compiler Explorer(godbolt.org): CORS는 열려 있으나 실행 요청이 HTTP 500
-    (`Failed to setup result subscription ... not acknowledged`)으로 실패.
-  - Judge0(ce.judge0.com): HTTP 502 Bad Gateway.
-  - Piston(emkc.org): 공개 API가 whitelist 전용(HTTP 401)으로 전환됨.
+- 정적 호스팅에는 서버가 없으므로, **Clang 22(WebAssembly)** 를 브라우저에
+  내장해 Web Worker 안에서 컴파일·실행합니다
+  ([YoWASP Clang](https://yowasp.org/) `@yowasp/clang@22.0.0-git20695-13`,
+  실행 환경은 `@bjorn3/browser_wasi_shim@0.4.2`의 메모리 파일시스템).
+  **작성한 코드와 입력값은 외부로 전송되지 않습니다.**
+- 페이지에 들어오면 컴파일러를 미리 내려받기 시작하고, 헤더에 준비
+  상태와 첫 다운로드 진행률이 표시됩니다. 첫 다운로드는 약 **20MB**
+  (brotli 압축 기준, 2026-12-25 실측 약 20.2MB)이며, 이후에는 브라우저
+  캐시에서 불러옵니다. 컴파일러 본체는 저장소에 포함하지 않고
+  CDN(jsDelivr, 실패 시 unpkg)에서 받습니다.
+- 컴파일 옵션은 `-std=c17 -Wall -Wextra`이고, 표준 출력·표준 오류·
+  컴파일러 진단 메시지(경고 포함)·종료 코드·실행 시간이 화면에
+  표시됩니다. 프로그램 실행이 5초를 넘으면 중단하고 안내합니다.
 - 한계:
-  - Wandbox가 장애이거나 네트워크가 끊기면 실행이 되지 않습니다. 화면에 오류
-    안내가 뜨고 다시 실행할 수 있습니다.
-  - 무한 반복문 등은 서비스 측에서 강제 종료되며, 클라이언트도 45초에서
-    중단하고 안내합니다.
-  - 파일 입출력 챕터의 예제는 실행 환경의 임시 작업 폴더 안에서만 파일을
-    쓰고 읽습니다. 실행이 끝나면 파일은 남지 않습니다.
-  - 민감한 코드는 입력하지 마세요. 코드는 외부 서비스로 전송됩니다.
+  - 첫 방문에서는 컴파일러 다운로드가 끝나야 실행할 수 있고, 네트워크가
+    끊긴 상태에서는 처음부터 받을 수 없습니다(캐시된 뒤에는 오프라인
+    실행 가능).
+  - 32비트 환경(wasm32)이라 `sizeof(long) = 4`, `sizeof(void *) = 4`입니다.
+    64비트 PC 환경과 크기가 다를 수 있습니다.
+  - 파일 입출력 챕터의 예제는 메모리 파일시스템 안에서만 파일을 쓰고
+    읽습니다. 실행이 끝나면 파일은 남지 않습니다.
+  - 입력은 실행 전에 입력 칸에 미리 적어 두는 방식입니다.
 
 ## 학습 기록 저장
 
@@ -51,14 +53,15 @@ localStorage**(`studyCkut-progress-v1`)에 저장됩니다. 다른 기기·브�
 
 ## 소스 구조와 다시 빌드하기
 
-배포 파일은 `index.html` + `assets/app.js` + `assets/app.css` 입니다.
+배포 파일은 `index.html` + `assets/app.js` + `assets/app.css` +
+`assets/compiler-worker.js` 입니다.
 소스는 `src/` 에 있으며, 일러스트(WebP)는 저장소의 모든 파일을 UTF-8
 텍스트로 유지하기 위해 `src/assets-data.ts` 에 base64 데이터 URI로
 내장했습니다.
 
 ```sh
 bun install
-bun run build   # src/ -> assets/app.js, assets/app.css
+bun run build   # src/ -> assets/app.js, assets/app.css, assets/compiler-worker.js
 ```
 
 내용을 수정한 뒤에는 다시 빌드해서 `assets/` 결과물까지 함께 커밋하세요.
