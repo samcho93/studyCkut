@@ -992,6 +992,15 @@ export function App() {
                     ? `컴파일러 준비 중… ${compilerStatus.percent}%`
                     : "컴파일러 준비 중…"}
             </span>
+            <a
+              href="https://samcho93.github.io/studyCkutTest/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whitespace-nowrap rounded-full bg-[var(--surface)] px-3 py-2 text-xs font-bold ring-1 ring-[var(--border)] transition hover:ring-[var(--accent)] sm:text-sm"
+            >
+              <span className="hidden sm:inline">문제풀이 사이트</span>
+              <span className="sm:hidden">문제풀이</span>
+            </a>
             <span className="hidden rounded-full bg-[var(--surface)] px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)] sm:inline">
               통과 {passedCount}/{TOTAL_EXERCISES}
             </span>
